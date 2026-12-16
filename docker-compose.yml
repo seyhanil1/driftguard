@@ -1,0 +1,89 @@
+name: driftguard
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-driftguard}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-driftguard}
+      POSTGRES_DB: ${POSTGRES_DB:-driftguard}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-driftguard}:${POSTGRES_PASSWORD:-driftguard}@postgres:5432/${POSTGRES_DB:-driftguard}
+      REDIS_URL: redis://redis:6379/0
+      DRIFT_EVAL_INTERVAL_SECONDS: ${DRIFT_EVAL_INTERVAL_SECONDS:-60}
+      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
+      WEBHOOK_SIGNING_SECRET: ${WEBHOOK_SIGNING_SECRET:-}
+      ADMIN_API_KEY: ${ADMIN_API_KEY:-dev-admin-key}
+      CORS_ALLOW_ORIGINS: ${CORS_ALLOW_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
+      PSI_WARNING_THRESHOLD: ${PSI_WARNING_THRESHOLD:-0.1}
+      PSI_DRIFT_THRESHOLD: ${PSI_DRIFT_THRESHOLD:-0.25}
+      SIGNIFICANCE_LEVEL: ${SIGNIFICANCE_LEVEL:-0.01}
+      MIN_CURRENT_SAMPLES: ${MIN_CURRENT_SAMPLES:-30}
+      MIN_REFERENCE_SAMPLES: ${MIN_REFERENCE_SAMPLES:-30}
+    ports:
+      - "${API_PORT:-8000}:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=3).status == 200 else 1)"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  # Next.js dashboard. The browser only talks to this container; it proxies to the API and
+  # adds the admin key server-side, so the key never reaches the browser.
+  web:
+    build:
+      context: ./frontend
+    restart: unless-stopped
+    environment:
+      DRIFTGUARD_API_URL: http://api:8000
+      DRIFTGUARD_ADMIN_KEY: ${ADMIN_API_KEY:-dev-admin-key}
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  pgdata:

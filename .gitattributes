@@ -1,0 +1,4 @@
+# Normalise line endings: the repo stores LF, CI runs on Linux.
+* text=auto eol=lf
+*.png binary
+*.ico binary
