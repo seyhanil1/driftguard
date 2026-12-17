@@ -18,9 +18,10 @@ interface Props {
   alerts: ApiResult<Alert[]>;
   now: number;
   onSelectFeature: (feature: string) => void;
+  readOnly?: boolean;
 }
 
-export function AlertsFeed({ alerts, now, onSelectFeature }: Props) {
+export function AlertsFeed({ alerts, now, onSelectFeature, readOnly = false }: Props) {
   const [tab, setTab] = useState<AlertState>("open");
   const [patched, setPatched] = useState<Record<number, Alert>>({});
   const [busy, setBusy] = useState<number | null>(null);
@@ -137,7 +138,7 @@ export function AlertsFeed({ alerts, now, onSelectFeature }: Props) {
                     <span className="tabular text-[11px] text-ink-3">{a.occurrences}× tekrar</span>
                   )}
                 </div>
-                {a.state === "open" && (
+                {a.state === "open" && !readOnly && (
                   <button
                     type="button"
                     disabled={busy === a.id}

@@ -143,3 +143,26 @@ jobs:
       - name: Logs on failure
         if: failure()
         run: tail -n 100 api.log web.log || true
+
+  demo-image:
+    name: demo image (build + smoke test, 512 MB)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Lint the demo scripts
+        run: |
+          pip install ruff
+          ruff check --config backend/pyproject.toml deploy
+          ruff format --config backend/pyproject.toml --check deploy
+      - run: docker build -f deploy/demo/Dockerfile -t driftguard-demo .
+      - name: Run it with the limits of a free instance
+        run: |
+          docker run -d --name demo --memory 512m --memory-swap 512m --cpus 0.1 -p 10000:10000 driftguard-demo
+          python deploy/demo/smoke.py http://127.0.0.1:10000
+          docker stats --no-stream demo
+      - name: Container log
+        if: always()
+        run: docker logs demo 2>&1 | tail -n 60 || true

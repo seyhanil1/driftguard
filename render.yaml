@@ -1,0 +1,11 @@
+# Render Blueprint: the public read-only demo as one free web service (no database service).
+# Render dashboard -> New -> Blueprint -> pick this repository -> Apply.
+services:
+  - type: web
+    name: driftguard-demo
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./deploy/demo/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/proxy/health/ready

@@ -15,13 +15,16 @@ const UPSTREAM_TIMEOUT_MS = 20_000;
 export interface BackendConfig {
   apiUrl: string;
   adminKey: string;
+  /** Public demo: nothing that writes is forwarded. */
+  readOnly?: boolean;
 }
 
 export function backendConfig(env: NodeJS.ProcessEnv = process.env): BackendConfig {
   const apiUrl = (env.DRIFTGUARD_API_URL || DEFAULT_API_URL).replace(/\/+$/, "");
   const adminKey =
     env.DRIFTGUARD_ADMIN_KEY || (env.NODE_ENV === "production" ? "" : DEV_ADMIN_KEY);
-  return { apiUrl, adminKey };
+  const readOnly = /^(1|true|yes)$/i.test(env.DASHBOARD_READ_ONLY ?? "");
+  return { apiUrl, adminKey, readOnly };
 }
 
 const UUID = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
@@ -113,6 +116,9 @@ export async function forward(
   if (request.method === "POST" && !isSameOrigin(request)) {
     return json(403, { detail: "Cross-origin request refused", code: "bad_origin" });
   }
+  if (config.readOnly && request.method !== "GET") {
+    return json(403, { detail: "This is a read-only demo", code: "read_only" });
+  }
   if (!config.adminKey) {
     return json(500, {
       detail: "DRIFTGUARD_ADMIN_KEY is not configured on the dashboard server",
@@ -120,7 +126,10 @@ export async function forward(
     });
   }
 
-  const search = filterQuery(new URL(request.url).searchParams, route.query);
+  const params = new URL(request.url).searchParams;
+  // GET /drift stores reports and raises alerts unless told otherwise, so it is a write too.
+  if (config.readOnly && path.endsWith("/drift")) params.set("persist", "false");
+  const search = filterQuery(params, route.query);
   const target = `${config.apiUrl}/${path}${search}`;
   try {
     const upstream = await fetchImpl(target, {

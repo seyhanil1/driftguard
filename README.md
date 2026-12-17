@@ -69,6 +69,21 @@ Open <http://localhost:3000>, pick the model, and switch **Canlı İzleme** (liv
 
 Simulator flags: `--speed fast|normal|slow`, `--scenarios gradual,sudden`, `--ticks`, `--rows`, `--seed`, `--webhook-url`, `--admin-key` (default `$DRIFTGUARD_ADMIN_KEY` / `dev-admin-key`), and `--verify` (exit code 1 if an expected detection is missing — used by CI).
 
+## Public demo (one free container)
+
+[`deploy/demo/`](deploy/demo) packs the dashboard and the API into one image for a public,
+**read-only** portfolio demo:
+
+- only the dashboard is exposed; the API listens on localhost inside the container, with an admin
+  key generated at start-up;
+- `DASHBOARD_READ_ONLY=true` refuses acknowledgements and forces `persist=false`;
+- the data is produced by the simulator (with `--verify`) while the image is built, and its
+  timestamps are moved up to "now" at start-up.
+
+To deploy on [Render](https://render.com): **New → Blueprint**, pick this repository, **Apply**
+([`render.yaml`](render.yaml)). A free instance sleeps when idle, so the first visit after a
+pause takes a while.
+
 ## Docker Compose
 
 ```bash

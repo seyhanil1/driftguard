@@ -143,16 +143,47 @@ describe("forward", () => {
   });
 });
 
+describe("read-only demo", () => {
+  const demo: BackendConfig = { ...cfg, readOnly: true };
+
+  it("refuses writes without contacting the API", async () => {
+    const { calls, impl } = fakeFetch();
+    const path = "v1/alerts/42/acknowledge";
+    const res = await forward(req(path, { method: "POST" }), path.split("/"), demo, impl);
+    assert.equal(res.status, 403);
+    assert.equal(((await res.json()) as { code: string }).code, "read_only");
+    assert.equal(calls.length, 0);
+  });
+
+  it("forces persist=false on drift evaluation, whatever the browser asks for", async () => {
+    const { calls, impl } = fakeFetch();
+    const path = `v1/models/${ID}/drift`;
+    for (const query of ["", "?persist=true", "?persist=true&persist=true"]) {
+      await forward(req(`${path}${query}`), path.split("/"), demo, impl);
+    }
+    assert.deepEqual(
+      calls.map((c) => new URL(c.url).searchParams.getAll("persist")),
+      [["false"], ["false"], ["false"]],
+    );
+  });
+
+  it("is switched on by DASHBOARD_READ_ONLY", () => {
+    const env = { DASHBOARD_READ_ONLY: "true" } as unknown as NodeJS.ProcessEnv;
+    assert.equal(backendConfig(env).readOnly, true);
+  });
+});
+
 describe("config", () => {
   it("defaults to local dev; requires an explicit key in production", () => {
     assert.deepEqual(backendConfig({ NODE_ENV: "development" } as NodeJS.ProcessEnv), {
       apiUrl: "http://127.0.0.1:8000",
       adminKey: "dev-admin-key",
+      readOnly: false,
     });
     assert.equal(backendConfig({ NODE_ENV: "production" } as NodeJS.ProcessEnv).adminKey, "");
     assert.deepEqual(
       backendConfig({ DRIFTGUARD_API_URL: "http://api:8000///", DRIFTGUARD_ADMIN_KEY: "k" } as unknown as NodeJS.ProcessEnv),
-      { apiUrl: "http://api:8000", adminKey: "k" },
+      { apiUrl: "http://api:8000", adminKey: "k", readOnly: false },
     );
   });
 });

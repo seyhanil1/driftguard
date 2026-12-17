@@ -25,7 +25,7 @@ import { Skeleton } from "./ui";
 
 const LIVE_INTERVAL_MS = 5000;
 
-export function Dashboard() {
+export function Dashboard({ readOnly = false }: { readOnly?: boolean }) {
   const [tick, setTick] = useState(0);
   const [live, setLive] = useState(false);
   const [windowHours, setWindowHours] = useState(24);
@@ -96,13 +96,13 @@ export function Dashboard() {
     setComputing(true);
     setComputeMessage(null);
     try {
-      const res = await request<DriftResponse>(paths.drift(id, windowHours, true));
+      const res = await request<DriftResponse>(paths.drift(id, windowHours, !readOnly));
       const bad = res.reports.filter((r) => r.status === "drift").length;
       const warn = res.reports.filter((r) => r.status === "warning").length;
       setComputeMessage(
         res.overall_status === "insufficient_data"
           ? "Pencerede yeterli veri yok"
-          : `Hesaplandı: ${bad} drift · ${warn} warning`,
+          : `Hesaplandı: ${bad} drift · ${warn} warning${readOnly ? " (kaydedilmedi)" : ""}`,
       );
       setTick((t) => t + 1);
     } catch (e) {
@@ -143,6 +143,15 @@ export function Dashboard() {
       />
 
       <main className="mx-auto max-w-[1500px] space-y-5 px-5 py-6">
+        {readOnly && (
+          <p className="rounded-lg border border-accent/30 bg-accent/10 px-4 py-2.5 text-sm text-ink-2">
+            <strong className="text-ink">Canlı demo.</strong> Veriler, simüle edilmiş bir kredi riski
+            modeline aittir; panel salt okunurdur.{" "}
+            <a className="underline underline-offset-2" href="https://github.com/seyhanil1/driftguard">
+              Kaynak kodu
+            </a>
+          </p>
+        )}
         {down && (
           <BackendDown
             message={models.error!.message}
@@ -174,7 +183,12 @@ export function Dashboard() {
               </div>
               <div className="min-w-0">
                 <div className="xl:sticky xl:top-20">
-                  <AlertsFeed alerts={alerts} now={now} onSelectFeature={selectFeature} />
+                  <AlertsFeed
+                    alerts={alerts}
+                    now={now}
+                    onSelectFeature={selectFeature}
+                    readOnly={readOnly}
+                  />
                 </div>
               </div>
             </div>

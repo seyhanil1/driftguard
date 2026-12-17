@@ -1,0 +1,19 @@
+# Used by deploy/demo/Dockerfile, whose build context is the repository root.
+# (backend/ and frontend/ have their own files for docker compose.)
+**
+!backend/app
+!backend/requirements.txt
+!sdk
+!simulator
+!frontend
+!deploy/demo
+**/node_modules
+**/.next
+**/.venv
+**/__pycache__
+**/.*_cache
+**/*.egg-info
+**/.env
+**/.env.*
+**/*.db
+**/*.tsbuildinfo
